@@ -1,5 +1,7 @@
 name: Build APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,6 +20,10 @@ jobs:
         run: |
           if [ -z "$KEY" ]; then echo "Не добавлен секрет KEYSTORE_BASE64"; exit 1; fi
           echo "$KEY" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - name: SHA-1 для Google Cloud
+        env:
+          PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: keytool -list -v -keystore "$RUNNER_TEMP/release.jks" -alias alpaca -storepass "$PASS" | grep SHA1
       - env:
           KEYSTORE_FILE: ${{ runner.temp }}/release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -39,3 +45,16 @@ jobs:
         with:
           name: AlpacaEdit-apk
           path: '**/build/outputs/apk/release/*.apk'
+      - name: Релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          g=$(find . -path '*app/build.gradle.kts' | head -n1)
+          v=$(grep -oP 'versionName = "\K[^"]+' "$g")
+          apk=$(find . -path '*outputs/apk/release/*.apk' | head -n1)
+          cp "$apk" "AlpacaEdit-$v.apk"
+          if gh release view "v$v" >/dev/null 2>&1; then
+            gh release upload "v$v" "AlpacaEdit-$v.apk" --clobber
+          else
+            gh release create "v$v" "AlpacaEdit-$v.apk" --target "$GITHUB_SHA" --title "AlpacaEdit $v" --notes "AlpacaEdit $v"
+          fi
