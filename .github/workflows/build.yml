@@ -12,7 +12,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: |
+      - name: Ключ подписи
+        env:
+          KEY: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEY" ]; then echo "Не добавлен секрет KEYSTORE_BASE64"; exit 1; fi
+          echo "$KEY" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
           if [ ! -f settings.gradle.kts ]; then
             z=$(ls *.zip 2>/dev/null | sort -V | tail -n1)
             if [ -n "$z" ]; then unzip -qo "$z"; fi
