@@ -20,7 +20,12 @@ jobs:
           f=$(find . -name settings.gradle.kts | head -n1)
           if [ -z "$f" ]; then echo "Нет settings.gradle.kts"; ls -R; exit 1; fi
           cd "$(dirname "$f")"
-          gradle assembleRelease
+          for i in 1 2 3; do
+            gradle assembleRelease --stacktrace && exit 0
+            echo "Попытка $i не удалась, жду 60 секунд"
+            sleep 60
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: AlpacaEdit-apk
