@@ -49,12 +49,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          g=$(find . -path '*app/build.gradle.kts' | head -n1)
-          v=$(grep -oP 'versionName = "\K[^"]+' "$g")
-          apk=$(find . -path '*outputs/apk/release/*.apk' | head -n1)
-          cp "$apk" "AlpacaEdit-$v.apk"
-          if gh release view "v$v" >/dev/null 2>&1; then
-            gh release upload "v$v" "AlpacaEdit-$v.apk" --clobber
-          else
-            gh release create "v$v" "AlpacaEdit-$v.apk" --target "$GITHUB_SHA" --title "AlpacaEdit $v" --notes "AlpacaEdit $v"
-          fi
+          apk=$(find . -path '*/build/outputs/apk/release/*.apk' | head -n1)
+          dir=${apk%/build/outputs/*}
+          ver=$(grep -o 'versionName = "[^"]*"' "$dir/build.gradle.kts" | cut -d'"' -f2)
+          cp "$apk" "AlpacaEdit-$ver.apk"
+          gh release create "v$ver-$GITHUB_RUN_NUMBER" "AlpacaEdit-$ver.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "AlpacaEdit $ver" --generate-notes
